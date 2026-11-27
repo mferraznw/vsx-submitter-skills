@@ -1,0 +1,9 @@
+{
+  "same_pass": false,
+  "plot": "jd.png",
+  "bibcodes_checked": [],
+  "literature_file": "discovery-cleared-literature.json",
+  "prior_hits_reviewed": true,
+  "clearance": "not_previously_published",
+  "note": "SIMBAD hit OTHER OBJECT is a galaxy 40 arcsec north of this star."
+}

@@ -4,6 +4,8 @@
 
 This is a submitter aid. It quotes the public AAVSO VSX pages and checks a draft before a person files it. It is not an AAVSO product, and a wrong bibcode in this repo is not AAVSO policy. The checker does not file, email, or post.
 
+Sebastian Otero, [Artificial Intelligence and the Future of VSX](https://aavso.org/blog/ai-and-vsx/) (24 Nov 2026), is the post this pack answers.
+
 Move the repo to an AAVSO organization only after the VSX editors accept the obligation list.
 
 ## Install
@@ -61,7 +63,7 @@ Python 3 standard library only.
 | VizieR VSX | `https://vizier.cfa.harvard.edu`, table `B/vsx/vsx`, column `Name` |
 | VizieR GCVS | `https://vizier.cfa.harvard.edu`, table `B/gcvs/gcvs_cat`, column `GCVS` |
 
-The Strasbourg hosts `simbad.cds.unistra.fr` and `vizier.cds.unistra.fr` returned the CDS "Page unavailable" page that day. The script uses the CFA mirrors above. A failed query is `status: down`. The checker never reads a failed query as "not previously published."
+The Strasbourg hosts `simbad.cds.unistra.fr` and `vizier.cds.unistra.fr` returned the CDS "Page unavailable" page that day. The script uses the CFA mirrors above. A parsed empty body is zero hits (`status` `ok`, `hits` 0). A failed query is `status` `down`. The checker never reads a failed query as "not previously published."
 
 ## What this checker does not enforce
 

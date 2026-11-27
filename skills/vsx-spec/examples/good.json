@@ -17,7 +17,7 @@
       "max_mag": 12.4,
       "min_mag": 13.1,
       "passband": "V",
-      "remarks": "V range is 0.7 mag. Phase plot uses epoch 2460000.5. ZTF id is in survey_ids.",
+      "remarks": "A 0.2 mag dip at JD 2460123.4 sits on a companion 8 arcsec north, so it is not this star.",
       "references": [
         {"bibcode": "2019PASP..131a8003M"}
       ],

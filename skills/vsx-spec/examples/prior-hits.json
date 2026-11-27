@@ -1,0 +1,30 @@
+{
+  "submitter_status": "new",
+  "submitted_this_week": 0,
+  "open_drafts": 0,
+  "literature_file": "discovery-cleared-literature.json",
+  "witness_file": "prior-hits-witness.json",
+  "stars": [
+    {
+      "name": "FIXTURE UNCLEARED",
+      "ra_deg": 10.0,
+      "dec_deg": 10.0,
+      "position_catalog": "Gaia DR3",
+      "in_gaia": true,
+      "variability_type": "VAR",
+      "max_mag": 14.0,
+      "min_mag": 15.2,
+      "passband": "V",
+      "remarks": "The hit was not reviewed.",
+      "references": [],
+      "surveys_used": [],
+      "survey_ids": {},
+      "plots": [
+        {"role": "jd", "format": "png", "filename": "jd.png"}
+      ],
+      "finding_chart_required": false,
+      "discovery_claim": true,
+      "object_class": "galactic"
+    }
+  ]
+}

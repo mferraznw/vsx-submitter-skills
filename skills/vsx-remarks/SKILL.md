@@ -5,6 +5,8 @@ description: Write the AAVSO VSX remark as a leftover fact. Use when drafting VS
 
 # VSX remarks
 
+If `../vsx-spec` is missing, stop. Install the whole repo, `mferraznw/vsx-submitter-skills`.
+
 Sebastian Otero, on the AAVSO forum, 27 Jul 2026: "Remarks are only meant to show information about the star or the photometry that couldn't be accommodated in the form fields."
 
 Write the fact that does not fit in the form fields. Period, epoch, range, passband, and survey id belong in their fields.

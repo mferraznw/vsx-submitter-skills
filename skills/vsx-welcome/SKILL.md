@@ -17,7 +17,7 @@ If `../vsx-spec/scripts/self_test.py` is missing, stop. Install the whole repo, 
 
 ## Read first
 
-Open the three pages named in `../vsx-spec/references/obligations.json` under `sources.guidelines`, `sources.faq`, and `sources.forum`. Then work in this order:
+Open the pages named in `../vsx-spec/references/obligations.json` under `sources.guidelines`, `sources.faq`, `sources.forum`, and `sources.blog`. Then work in this order:
 
 1. `vsx-sources` writes the literature file.
 2. `vsx-prove` checks the numbers, the plots, and the survey ids.

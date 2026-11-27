@@ -34,7 +34,13 @@ The checker resolves `literature_file` and `witness_file` next to the submission
 
 ## Star
 
-`name`, `ra_deg`, `dec_deg`, `position_catalog`, `in_gaia`, `variability_type`, `max_mag`, `min_mag`, `passband`, `remarks`, `references` as `[{"bibcode": "..."}]`, `surveys_used`, `survey_ids`, `plots` as `[{"role": "jd|phase|finding", "format": "png", "filename": "jd.png"}]`, `finding_chart_required`, `discovery_claim`, `airmass_checked`, `object_class`, `campaign_exception`, `period_days`, `epoch_jd`.
+`name`, `ra_deg`, `dec_deg`, `position_catalog`, `in_gaia`, `variability_type`, `max_mag`, `min_mag`, `min_is_amplitude`, `passband`, `remarks`, `references` as `[{"bibcode": "..."}]`, `surveys_used`, `survey_ids`, `plots` as `[{"role": "jd|phase|finding", "format": "png", "filename": "jd.png"}]`, `finding_chart_required`, `discovery_claim`, `airmass_checked`, `object_class`, `campaign_exception`, `period_days`, `epoch_jd`.
+
+A star may set its own `literature_file` and `witness_file`. That value wins over the packet.
+
+When `min_is_amplitude` is true, `min_mag` is a positive amplitude and `max_mag` is the mean. Otherwise `max_mag` is the brighter, smaller number. Unfiltered passbands are `unfiltered_passbands`.
+
+Role `phase` is required when `period_days` is above 0, with `epoch_jd`. Role `jd` is required when there is no period. A JD plot on a periodic star is optional.
 
 `survey_ids` keys match `surveys_used` or the `key` in the obligations table.
 
@@ -42,8 +48,10 @@ The checker resolves `literature_file` and `witness_file` next to the submission
 
 `queried_at`, `ra_deg`, `dec_deg`, `radius_arcsec`, and `services`. Each service has `name`, `status` (`ok` or `down`), `hits`, `names`, `url`, `note`.
 
+`services` must include every name in `required_services`. The file's coordinates must match the star within `pack.coordinate_match_deg`. A parsed empty body is `status` `ok` and `hits` 0. `status` `down` is a failed search.
+
 ## Witness file
 
-`same_pass` (false), `plot` (a plot filename), `bibcodes_checked`, `literature_file` (same path as the packet), `prior_hits_reviewed`, `clearance`, `note`.
+`same_pass` (false), `plot` (a plot filename), `bibcodes_checked`, `literature_file` (the same path this star uses), `prior_hits_reviewed`, `clearance`, `note`.
 
-A discovery with hits needs `prior_hits_reviewed` true, `clearance` equal to `not_previously_published`, and a `note` of at least 40 characters. Fixtures live in `examples/`. `good.json` is a revision, with `discovery_claim` false.
+A discovery with hits needs `prior_hits_reviewed` true, `clearance` equal to `not_previously_published`, and a `note` at least `pack.witness_note_min_chars` long. Fixtures live in `examples/`. `good.json` is a revision, with `discovery_claim` false. `discovery-clean.json` and `discovery-cleared.json` pass. `prior-hits.json` and `discovery-blocked.json` fail.
