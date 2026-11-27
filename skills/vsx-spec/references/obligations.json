@@ -1,0 +1,104 @@
+{
+  "reviewed": "2026-11-27",
+  "sources": {
+    "guidelines": "https://vsx.aavso.org/index.php?view=about.notice",
+    "faq": "https://vsx.aavso.org/index.php?view=about.faq",
+    "forum": "https://forums.aavso.org/t/new-people-submitting-to-vsx-things-to-keep-in-mind/4856",
+    "blog": "https://aavso.org/blog/ai-and-vsx/",
+    "manual": "https://vsx.aavso.org/_images/Manual.pdf",
+    "file_note": "https://archive.aavso.org/vsx-submissions-file-type-and-size-constraints"
+  },
+  "limits": {
+    "new_user_stars": 1,
+    "weekly_cap": 5,
+    "max_open_drafts": 5,
+    "draft_days": 60
+  },
+  "plot_formats_allowed": ["jpg", "jpeg", "png", "gif"],
+  "plot_formats_forbidden": ["bmp", "fits", "fit", "fts"],
+  "pack": {
+    "remark_warn_words": 80
+  },
+  "surveys": [
+    {
+      "key": "APASS",
+      "name": "Henden, A. A.; et al., 2018, AAVSO Photometric All Sky Survey (APASS) DR10",
+      "bibcode": "2018AAS...23222306H"
+    },
+    {
+      "key": "ASAS-3",
+      "name": "Pojmanski, G., 2002, The All Sky Automated Survey",
+      "bibcode": "2002AcA....52..397P"
+    },
+    {
+      "key": "ASAS-SN",
+      "name": "Kochanek, C. S.; et al., 2017, The All-Sky Automated Survey for Supernovae (ASAS-SN) Light Curve Server v1.0",
+      "bibcode": "2017PASP..129j4502K"
+    },
+    {
+      "key": "ATLAS",
+      "name": "Tonry, J. L.; et al., 2018, ATLAS: A High-cadence All-sky Survey System",
+      "bibcode": "2018PASP..130f4505T"
+    },
+    {
+      "key": "ATLAS variables",
+      "name": "Heinze, A. N.; et al., 2018, A First Catalog of Variable Stars Measured by the Asteroid Terrestrial-impact Last Alert System (ATLAS)",
+      "bibcode": "2018AJ....156..241H"
+    },
+    {
+      "key": "CRTS",
+      "name": "Drake, A. J.; et al., 2009, Catalina Real-time Transient Survey",
+      "bibcode": "2009ApJ...696..870D"
+    },
+    {
+      "key": "Gaia DR3 photometry",
+      "name": "Gaia collaboration; et al., 2022, Gaia Data Release 3 (Gaia DR3) Part 1 Main source",
+      "bibcode": "2022yCat.1355....0G"
+    },
+    {
+      "key": "Gaia DR3 variables",
+      "name": "Gaia collaboration; et al., 2022, Gaia Data Release 3 (Gaia DR3) Part 4 Variability",
+      "bibcode": "2022yCat.1358....0G"
+    },
+    {
+      "key": "HIPPARCOS",
+      "name": "Perryman, M. A. C.; et al., 1997, The HIPPARCOS and TYCHO catalogues",
+      "bibcode": "1997HIP...C......0E"
+    },
+    {
+      "key": "K2",
+      "name": "Howell, S. B.; et al., 2014, The K2 Mission: Characterization and Early Results",
+      "bibcode": "2014PASP..126..398H"
+    },
+    {
+      "key": "NSVS",
+      "name": "Wozniak, P. R.; et al., 2004, Northern Sky Variability Survey: Public Data Release",
+      "bibcode": "2004AJ....127.2436W"
+    },
+    {
+      "key": "Pan-STARRS1",
+      "name": "Chambers, K. C.; et al., 2016, The Pan-STARRS1 Surveys",
+      "bibcode": "2016arXiv161205560C"
+    },
+    {
+      "key": "SuperWASP",
+      "name": "Butters, O. W.; et al., 2010, The first WASP public data release",
+      "bibcode": "2010A&A...520L..10B"
+    },
+    {
+      "key": "TESS",
+      "name": "Ricker, G. R.; et al., 2014, Transiting Exoplanet Survey Satellite (TESS)",
+      "bibcode": "2014SPIE.9143E..20R"
+    },
+    {
+      "key": "TESS QLP",
+      "name": "Huang, C. X.; et al., 2020, Photometry of 10 Million Stars from the First Two Years of TESS Full Frame Images: Part I",
+      "bibcode": "2020RNAAS...4..204H"
+    },
+    {
+      "key": "ZTF",
+      "name": "Masci, F. J.; et al., 2019, The Zwicky Transient Facility: Data Processing, Products, and Archive",
+      "bibcode": "2019PASP..131a8003M"
+    }
+  ]
+}

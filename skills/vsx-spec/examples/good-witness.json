@@ -1,0 +1,9 @@
+{
+  "same_pass": false,
+  "plot": "jd.png",
+  "bibcodes_checked": ["2019PASP..131a8003M"],
+  "literature_file": "good-literature.json",
+  "prior_hits_reviewed": true,
+  "clearance": "not_a_discovery",
+  "note": "Revision fixture. The hits are this star, and discovery_claim is false."
+}

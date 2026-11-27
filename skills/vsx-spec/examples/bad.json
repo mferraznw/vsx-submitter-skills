@@ -1,0 +1,32 @@
+{
+  "submitter_status": "new",
+  "submitted_this_week": 0,
+  "open_drafts": 6,
+  "contacted_staff": true,
+  "stars": [
+    {
+      "name": "MY STAR 1",
+      "ra_deg": 10,
+      "dec_deg": 10,
+      "position_catalog": "guess",
+      "in_gaia": true,
+      "variability_type": "EA",
+      "period_days": 2.0,
+      "max_mag": 15,
+      "min_mag": 12,
+      "passband": "clear",
+      "airmass_checked": false,
+      "remarks": "As an AI, it is important to note this comprehensive analysis — the curve looks real.",
+      "references": [],
+      "surveys_used": ["TESS"],
+      "survey_ids": {},
+      "plots": [
+        {"role": "jd", "format": "fits", "filename": "curve.fits"}
+      ],
+      "finding_chart_required": false,
+      "discovery_claim": true,
+      "object_class": "galactic"
+    },
+    {"name": "second"}
+  ]
+}

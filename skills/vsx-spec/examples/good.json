@@ -1,0 +1,35 @@
+{
+  "submitter_status": "new",
+  "submitted_this_week": 0,
+  "open_drafts": 0,
+  "literature_file": "good-literature.json",
+  "witness_file": "good-witness.json",
+  "stars": [
+    {
+      "name": "FIXTURE REVISION",
+      "ra_deg": 325.679,
+      "dec_deg": 43.586,
+      "position_catalog": "Gaia DR3",
+      "in_gaia": true,
+      "variability_type": "EA",
+      "period_days": 2.345,
+      "epoch_jd": 2460000.5,
+      "max_mag": 12.4,
+      "min_mag": 13.1,
+      "passband": "V",
+      "remarks": "V range is 0.7 mag. Phase plot uses epoch 2460000.5. ZTF id is in survey_ids.",
+      "references": [
+        {"bibcode": "2019PASP..131a8003M"}
+      ],
+      "surveys_used": ["ZTF"],
+      "survey_ids": {"ZTF": "ZTF J214243.00+433509.6"},
+      "plots": [
+        {"role": "jd", "format": "png", "filename": "jd.png"},
+        {"role": "phase", "format": "png", "filename": "phase.png"}
+      ],
+      "finding_chart_required": false,
+      "discovery_claim": false,
+      "object_class": "galactic"
+    }
+  ]
+}
