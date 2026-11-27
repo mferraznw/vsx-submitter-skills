@@ -1,6 +1,7 @@
 {
   "submitter_status": "new",
   "submitted_this_week": 0,
+  "unapproved_submissions": 0,
   "open_drafts": 0,
   "literature_file": "discovery-clean-literature.json",
   "witness_file": "discovery-clean-witness.json",
@@ -15,12 +16,16 @@
       "max_mag": 14.0,
       "min_mag": 15.2,
       "passband": "V",
-      "remarks": "No catalog name came back inside 60 arcsec.",
+      "remarks": "",
       "references": [],
       "surveys_used": [],
       "survey_ids": {},
       "plots": [
-        {"role": "jd", "format": "png", "filename": "jd.png"}
+        {
+          "role": "jd",
+          "format": "png",
+          "filename": "jd.png"
+        }
       ],
       "finding_chart_required": false,
       "discovery_claim": true,

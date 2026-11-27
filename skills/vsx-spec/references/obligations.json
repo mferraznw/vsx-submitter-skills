@@ -16,12 +16,61 @@
   },
   "plot_formats_allowed": ["jpg", "jpeg", "png", "gif"],
   "plot_formats_forbidden": ["bmp", "fits", "fit", "fts"],
-  "unfiltered_passbands": ["clear", "unfiltered", "cv", "c", "cr"],
-  "required_services": ["VSX", "SIMBAD", "VizieR VSX", "VizieR GCVS"],
+  "unfiltered_passbands": ["clear", "unfiltered", "CV", "CR"],
+  "gaia_release_pattern": "(?i)gaia\\s*(?:edr3|dr(?:[3-9]|[1-9]\\d))",
+  "do_not_alias": ["CSS", "MLS", "SSS"],
+  "literature_services": [
+    {
+      "name": "VSX",
+      "kind": "vsx",
+      "url": "https://vsx.aavso.org/index.php"
+    },
+    {
+      "name": "SIMBAD",
+      "kind": "simbad",
+      "url": "https://simbad.cfa.harvard.edu/simbad/sim-script"
+    },
+    {
+      "name": "VizieR VSX",
+      "kind": "vizier",
+      "url": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv",
+      "table": "B/vsx/vsx",
+      "column": "Name",
+      "vsx_derived": true
+    },
+    {
+      "name": "VizieR GCVS",
+      "kind": "vizier",
+      "url": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv",
+      "table": "B/gcvs/gcvs_cat",
+      "column": "GCVS",
+      "vsx_derived": true
+    },
+    {
+      "name": "VizieR ATLAS variables",
+      "kind": "vizier",
+      "url": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv",
+      "table": "J/AJ/156/241/table4",
+      "column": "ATOID",
+      "type_column": "Class",
+      "vsx_derived": false
+    },
+    {
+      "name": "VizieR Gaia DR3 variables",
+      "kind": "vizier",
+      "url": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv",
+      "table": "I/358/varisum",
+      "column": "Source",
+      "vsx_derived": false
+    }
+  ],
   "pack": {
     "remark_warn_words": 80,
     "witness_note_min_chars": 40,
-    "coordinate_match_deg": 0.001
+    "coordinate_match_deg": 0.001,
+    "min_radius_arcsec": 60,
+    "literature_max_age_days": 30,
+    "epoch_jd_warn_below": 2400000
   },
   "surveys": [
     {

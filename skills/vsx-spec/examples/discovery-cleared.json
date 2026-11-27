@@ -1,6 +1,7 @@
 {
   "submitter_status": "new",
   "submitted_this_week": 0,
+  "unapproved_submissions": 0,
   "open_drafts": 0,
   "literature_file": "discovery-cleared-literature.json",
   "witness_file": "discovery-cleared-witness.json",
@@ -15,12 +16,16 @@
       "max_mag": 14.0,
       "min_mag": 15.2,
       "passband": "V",
-      "remarks": "The only hit is a galaxy 40 arcsec away.",
+      "remarks": "",
       "references": [],
       "surveys_used": [],
       "survey_ids": {},
       "plots": [
-        {"role": "jd", "format": "png", "filename": "jd.png"}
+        {
+          "role": "jd",
+          "format": "png",
+          "filename": "jd.png"
+        }
       ],
       "finding_chart_required": false,
       "discovery_claim": true,

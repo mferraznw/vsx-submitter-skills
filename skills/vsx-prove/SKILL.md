@@ -1,23 +1,20 @@
 ---
 name: vsx-prove
-description: Check the numbers and plots on one AAVSO VSX star before it is filed. Use for a VSX position, period, epoch, phase plot, magnitude range, survey bibcode, survey id, finding chart, or unfiltered photometry. Reads obligations.json and does not restate the bibcode table.
+description: Check the numbers and plots on one AAVSO VSX star before it's filed. Use for a VSX position, period, epoch, phase plot, magnitude range, survey bibcode, survey id, finding chart, or unfiltered photometry. Reads obligations.json and doesn't restate the bibcode table.
 ---
 
 # VSX prove
 
-If `../vsx-spec` is missing, stop. Install the whole repo, `mferraznw/vsx-submitter-skills`.
+`$VSX_SPEC` is the `vsx-spec` directory installed next to this skill. If `$VSX_SPEC` is missing, stop. Install the whole repo, `mferraznw/vsx-submitter-skills`.
 
-Build one star object. The field names live in `vsx-spec`. The limits and bibcodes live in `../vsx-spec/references/obligations.json`. Copy a survey bibcode from that file. Do not type one from memory.
+Build one star object. The field names, and the period, phase, and JD rules, are in `vsx-spec`. The limits and bibcodes are in `$VSX_SPEC/references/obligations.json`. Copy a survey bibcode from that file. Don't type one from memory.
 
 Before `vsx-gate`:
 
-- `position_catalog` names the Gaia release used. Guidelines name Gaia EDR3 and say a later Gaia release supersedes it. If the star is not in Gaia, set `in_gaia` false and name the catalog that supplied the coordinates.
-- `object_class` is `galactic`, unless `campaign_exception` is true.
-- `max_mag` is the brighter number, so it is smaller than `min_mag`. When `min_is_amplitude` is true, `min_mag` is the amplitude and `max_mag` is the mean.
-- A period needs `period_days` above 0, an `epoch_jd`, and a plot with `role` `phase`. A star with no period needs a plot with `role` `jd`. A JD plot on a periodic star is optional.
-- Add `role` `finding` when `finding_chart_required` is true.
-- Plot types come from `plot_formats_allowed` and `plot_formats_forbidden`. A FITS or BMP file fails. Any other extension outside the allowed list warns. There is no byte cap in the checker.
-- Each entry in `surveys_used` needs that row's bibcode in `references` and the survey's own identifier in `survey_ids`. A survey missing from the table still needs its identifier. A real bibcode that is not one of the used known surveys turns that row into a warning for a person to confirm. Without that bibcode the checker fails.
-- An unfiltered passband is any value in `unfiltered_passbands`. It needs `airmass_checked` true only after an airmass plot was inspected.
-
-A periodic survey star needs the period, the epoch, and the phase plot. An irregular survey star needs a JD plot. A paste of the survey light curve is not that plot.
+- `position_catalog` has to match `gaia_release_pattern` when `in_gaia` isn't false. Guidelines name Gaia EDR3 and say a later Gaia release supersedes it. DR2, a bare "Gaia", and a note such as "not in Gaia" don't match. If the star isn't in Gaia, set `in_gaia` false and name the catalog that supplied the coordinates.
+- `object_class` is `galactic`. A globular-cluster or extragalactic object needs `campaign_exception` or `historical_exception` set to true. Open-cluster members are galactic.
+- `max_mag` is the brighter number, so it's smaller than `min_mag`. When `min_is_amplitude` is true, `min_mag` is a positive amplitude, `max_mag` is the catalog mean, and `amplitude_passband` is the passband of that amplitude. `clear` and `unfiltered` aren't passbands for `max_mag`.
+- Add `role` `finding` when `finding_chart_required` is true. The chart shows north, east, and a scale.
+- A type in `plot_formats_forbidden` fails, including a doubled suffix such as `light.fits.gz`. A type outside `plot_formats_allowed` warns. A plot with no extension and no format fails. The checker has no byte cap.
+- Each entry in `surveys_used` needs that row's bibcode in `references` and the survey's own identifier in `survey_ids`. A survey missing from the table needs its own bibcode, not a bibcode already in the FAQ table, and still needs its identifier. One extra bibcode covers one unknown survey. Names in `do_not_alias` aren't aliases of CRTS. Confirm with the editors before aliasing any of them.
+- Unfiltered passbands are the exact strings in `unfiltered_passbands`. The comparison is case-sensitive. An unfiltered range, or an unfiltered `amplitude_passband`, needs `airmass_checked` true only after an airmass plot was inspected.

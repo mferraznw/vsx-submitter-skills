@@ -1,6 +1,7 @@
 {
   "submitter_status": "new",
   "submitted_this_week": 0,
+  "unapproved_submissions": 0,
   "open_drafts": 0,
   "literature_file": "good-literature.json",
   "witness_file": "good-witness.json",
@@ -19,13 +20,27 @@
       "passband": "V",
       "remarks": "A 0.2 mag dip at JD 2460123.4 sits on a companion 8 arcsec north, so it is not this star.",
       "references": [
-        {"bibcode": "2019PASP..131a8003M"}
+        {
+          "bibcode": "2019PASP..131a8003M"
+        }
       ],
-      "surveys_used": ["ZTF"],
-      "survey_ids": {"ZTF": "ZTF J214243.00+433509.6"},
+      "surveys_used": [
+        "ZTF"
+      ],
+      "survey_ids": {
+        "ZTF": "ZTF J214243.00+433509.6"
+      },
       "plots": [
-        {"role": "jd", "format": "png", "filename": "jd.png"},
-        {"role": "phase", "format": "png", "filename": "phase.png"}
+        {
+          "role": "jd",
+          "format": "png",
+          "filename": "jd.png"
+        },
+        {
+          "role": "phase",
+          "format": "png",
+          "filename": "phase.png"
+        }
       ],
       "finding_chart_required": false,
       "discovery_claim": false,

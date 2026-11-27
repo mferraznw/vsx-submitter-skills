@@ -4,9 +4,75 @@
   "dec_deg": 43.586,
   "radius_arcsec": 60,
   "services": [
-    {"name": "VSX", "status": "ok", "hits": 1, "names": ["FIXTURE REVISION"], "url": "https://vsx.aavso.org/", "note": "fixture, not a live search"},
-    {"name": "SIMBAD", "status": "ok", "hits": 1, "names": ["FIXTURE REVISION"], "url": "https://simbad.cfa.harvard.edu/simbad/sim-script", "note": "fixture, not a live search"},
-    {"name": "VizieR VSX", "status": "ok", "hits": 1, "names": ["FIXTURE REVISION"], "url": "https://vizier.cfa.harvard.edu/", "note": "fixture, not a live search"},
-    {"name": "VizieR GCVS", "status": "ok", "hits": 1, "names": ["FIXTURE REVISION"], "url": "https://vizier.cfa.harvard.edu/", "note": "fixture, not a live search"}
+    {
+      "name": "VSX",
+      "status": "ok",
+      "hits": 1,
+      "names": [
+        "FIXTURE REVISION"
+      ],
+      "url": "https://vsx.aavso.org/",
+      "note": "fixture, not a query",
+      "types": [
+        ""
+      ]
+    },
+    {
+      "name": "SIMBAD",
+      "status": "ok",
+      "hits": 1,
+      "names": [
+        "FIXTURE REVISION"
+      ],
+      "url": "https://simbad.cfa.harvard.edu/simbad/sim-script",
+      "note": "fixture, not a query",
+      "types": [
+        ""
+      ]
+    },
+    {
+      "name": "VizieR VSX",
+      "status": "ok",
+      "hits": 1,
+      "names": [
+        "FIXTURE REVISION"
+      ],
+      "url": "https://vizier.cfa.harvard.edu/",
+      "note": "fixture, not a query",
+      "types": [
+        ""
+      ]
+    },
+    {
+      "name": "VizieR GCVS",
+      "status": "ok",
+      "hits": 1,
+      "names": [
+        "FIXTURE REVISION"
+      ],
+      "url": "https://vizier.cfa.harvard.edu/",
+      "note": "fixture, not a query",
+      "types": [
+        ""
+      ]
+    },
+    {
+      "name": "VizieR ATLAS variables",
+      "status": "ok",
+      "hits": 0,
+      "names": [],
+      "types": [],
+      "url": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv",
+      "note": "fixture"
+    },
+    {
+      "name": "VizieR Gaia DR3 variables",
+      "status": "ok",
+      "hits": 0,
+      "names": [],
+      "types": [],
+      "url": "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv",
+      "note": "fixture"
+    }
   ]
 }

@@ -3,7 +3,9 @@
 
 VSX radius is degrees. SIMBAD and VizieR radii are arcseconds.
 A failed service is status "down". Zero hits are recorded only when the body parsed.
-Service names match required_services in references/obligations.json.
+Service names, hosts, and VizieR tables come from literature_services in
+references/obligations.json. hits counts every row, including an empty name.
+types lines up with the stored names.
 Exit 0 when every service is ok. Exit 2 when any service is down.
 """
 
@@ -21,10 +23,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 UA = "vsx-submitter-skills/0.1 (github.com/mferraznw/vsx-submitter-skills)"
-VSX_URL = "https://vsx.aavso.org/index.php"
-SIMBAD_URL = "https://simbad.cfa.harvard.edu/simbad/sim-script"
-VIZIER_URL = "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv"
+ROOT = Path(__file__).resolve().parents[1]
 SIMBAD_EMPTY = "no astronomical object found"
+
+
+def load_obligations() -> dict:
+    return json.loads((ROOT / "references" / "obligations.json").read_text(encoding="utf-8"))
+
+
+def default_radius() -> float:
+    return float(load_obligations()["pack"]["min_radius_arcsec"])
 
 
 def fetch(url: str) -> tuple[int, str]:
@@ -43,12 +51,28 @@ def fetch(url: str) -> tuple[int, str]:
         return 0, str(reason)
 
 
-def service(name: str, status: str, hits: int, names: list[str], url: str, note: str = "") -> dict:
+def service(
+    name: str,
+    status: str,
+    hits: int,
+    names: list[str],
+    url: str,
+    note: str = "",
+    types: list[str] | None = None,
+) -> dict:
+    stored_names = list(names)[:20]
+    if types is None:
+        stored_types = [""] * len(stored_names)
+    else:
+        stored_types = list(types)[:20]
+        if len(stored_types) < len(stored_names):
+            stored_types.extend([""] * (len(stored_names) - len(stored_types)))
     return {
         "name": name,
         "status": status,
         "hits": hits,
-        "names": names[:20],
+        "names": stored_names,
+        "types": stored_types,
         "url": url,
         "note": note,
     }
@@ -61,7 +85,12 @@ def parse_vsx_xml(body: str) -> list[str]:
     return [item.findtext("Name") or "" for item in root.findall("VSXObject")]
 
 
-def parse_vizier_tsv(body: str, expected_source: str | None = None, expected_column: str | None = None) -> list[str]:
+def parse_vizier_rows(
+    body: str,
+    expected_source: str | None = None,
+    expected_column: str | None = None,
+    expected_type_column: str | None = None,
+) -> list[tuple[str, str]]:
     if "Error=" in body:
         raise ValueError("VizieR reported an error")
     if "#Table" not in body:
@@ -70,6 +99,8 @@ def parse_vizier_tsv(body: str, expected_source: str | None = None, expected_col
         raise ValueError(f"VizieR body is not {expected_source}")
     if expected_column and f"#Column\t{expected_column}\t" not in body:
         raise ValueError(f"VizieR body has no {expected_column} column")
+    if expected_type_column and f"#Column\t{expected_type_column}\t" not in body:
+        raise ValueError(f"VizieR body has no {expected_type_column} column")
     lines = body.splitlines()
     start = None
     for index, line in enumerate(lines):
@@ -82,15 +113,22 @@ def parse_vizier_tsv(body: str, expected_source: str | None = None, expected_col
         if trailing:
             raise ValueError("VizieR table had no data separator")
         return []
-    names = []
+    rows: list[tuple[str, str]] = []
     for line in lines[start:]:
         if not line.strip() or line.startswith("#"):
             continue
-        names.append(line.split("\t", 1)[0].strip())
-    return names
+        parts = line.split("\t")
+        name = parts[0].strip() if parts else ""
+        kind = parts[1].strip() if len(parts) > 1 else ""
+        rows.append((name, kind))
+    return rows
 
 
-def parse_simbad(body: str) -> list[str]:
+def parse_vizier_tsv(body: str, expected_source: str | None = None, expected_column: str | None = None) -> list[str]:
+    return [name for name, _kind in parse_vizier_rows(body, expected_source, expected_column)]
+
+
+def parse_simbad_rows(body: str) -> list[tuple[str, str]]:
     folded = body.casefold()
     if "incorrect field" in folded or "command error" in folded:
         raise ValueError(body.strip().splitlines()[-1][:240])
@@ -101,18 +139,23 @@ def parse_simbad(body: str) -> list[str]:
     marker = "::data::"
     if marker not in body:
         raise ValueError("SIMBAD body has no data section")
-    names = []
+    rows: list[tuple[str, str]] = []
     for line in body.split(marker, 1)[1].splitlines():
         text = line.strip()
         if not text or text.startswith("::"):
             continue
         if "|" not in text:
             raise ValueError("SIMBAD row is not name | types")
-        names.append(text.split("|", 1)[0].strip())
-    return names
+        name, kind = text.split("|", 1)
+        rows.append((name.strip(), kind.strip()))
+    return rows
 
 
-def query_vsx(ra: float, dec: float, radius_arcsec: float) -> dict:
+def parse_simbad(body: str) -> list[str]:
+    return [name for name, _kind in parse_simbad_rows(body)]
+
+
+def query_vsx(ra: float, dec: float, radius_arcsec: float, name: str = "VSX", base_url: str | None = None) -> dict:
     radius_deg = radius_arcsec / 3600.0
     query = urllib.parse.urlencode(
         {
@@ -123,68 +166,111 @@ def query_vsx(ra: float, dec: float, radius_arcsec: float) -> dict:
             "format": "xml",
         }
     )
-    url = f"{VSX_URL}?{query}"
+    url = f"{base_url or 'https://vsx.aavso.org/index.php'}?{query}"
     code, body = fetch(url)
-    if code != 200 or not body.lstrip().startswith("<?xml"):
-        return service("VSX", "down", 0, [], url, f"HTTP {code}")
+    if code != 200:
+        return service(name, "down", 0, [], url, f"HTTP {code}")
+    if not body.lstrip().startswith("<?xml"):
+        return service(name, "down", 0, [], url, "body is not XML")
     try:
-        names = [name for name in parse_vsx_xml(body) if name]
+        names = parse_vsx_xml(body)
     except (ET.ParseError, ValueError) as exc:
-        return service("VSX", "down", 0, [], url, str(exc))
-    return service("VSX", "ok", len(names), names, url)
+        return service(name, "down", 0, [], url, str(exc))
+    return service(name, "ok", len(names), names, url)
 
 
-def query_simbad(ra: float, dec: float, radius_arcsec: float) -> dict:
+def query_simbad(
+    ra: float,
+    dec: float,
+    radius_arcsec: float,
+    name: str = "SIMBAD",
+    base_url: str | None = None,
+) -> dict:
     script = (
         "output script=off\n"
         'format object "%IDLIST(1) | %OTYPELIST(S)"\n'
         f"query coo {ra:.6f} {dec:+.6f} radius={radius_arcsec:g}s\n"
     )
-    url = SIMBAD_URL + "?script=" + urllib.parse.quote(script)
-    code, body = fetch(url)
-    if code != 200:
-        return service("SIMBAD", "down", 0, [], url, f"HTTP {code}")
-    try:
-        names = parse_simbad(body)
-    except ValueError as exc:
-        return service("SIMBAD", "down", 0, [], url, str(exc))
-    return service("SIMBAD", "ok", len(names), names, url)
-
-
-def query_vizier(name: str, source: str, out_column: str, ra: float, dec: float, radius_arcsec: float) -> dict:
-    coord = f"{ra:.6f} {dec:+.6f}"
-    query = urllib.parse.urlencode(
-        {
-            "-source": source,
-            "-c": coord,
-            "-c.rs": f"{radius_arcsec:g}",
-            "-out.max": "20",
-            "-out": out_column,
-        }
-    )
-    url = f"{VIZIER_URL}?{query}"
+    url = (base_url or "https://simbad.cfa.harvard.edu/simbad/sim-script") + "?script=" + urllib.parse.quote(script)
     code, body = fetch(url)
     if code != 200:
         return service(name, "down", 0, [], url, f"HTTP {code}")
     try:
-        names = parse_vizier_tsv(body, expected_source=source, expected_column=out_column)
+        rows = parse_simbad_rows(body)
     except ValueError as exc:
         return service(name, "down", 0, [], url, str(exc))
-    return service(name, "ok", len(names), names, url)
+    names = [item[0] for item in rows]
+    types = [item[1] for item in rows]
+    return service(name, "ok", len(rows), names, url, types=types)
+
+
+def query_vizier(
+    name: str,
+    source: str,
+    out_column: str,
+    ra: float,
+    dec: float,
+    radius_arcsec: float,
+    type_column: str | None = None,
+    base_url: str | None = None,
+) -> dict:
+    coord = f"{ra:.6f} {dec:+.6f}"
+    params = [
+        ("-source", source),
+        ("-c", coord),
+        ("-c.rs", f"{radius_arcsec:g}"),
+        ("-out.max", "20"),
+        ("-out", out_column),
+    ]
+    if type_column:
+        params.append(("-out", type_column))
+    url = f"{base_url or 'https://vizier.cfa.harvard.edu/viz-bin/asu-tsv'}?{urllib.parse.urlencode(params)}"
+    code, body = fetch(url)
+    if code != 200:
+        return service(name, "down", 0, [], url, f"HTTP {code}")
+    try:
+        rows = parse_vizier_rows(
+            body,
+            expected_source=source,
+            expected_column=out_column,
+            expected_type_column=type_column,
+        )
+    except ValueError as exc:
+        return service(name, "down", 0, [], url, str(exc))
+    names = [item[0] for item in rows]
+    types = [item[1] if type_column else "" for item in rows]
+    return service(name, "ok", len(rows), names, url, types=types)
 
 
 def search(ra: float, dec: float, radius_arcsec: float) -> dict:
+    services = []
+    for item in load_obligations()["literature_services"]:
+        kind = item.get("kind")
+        if kind == "vsx":
+            services.append(query_vsx(ra, dec, radius_arcsec, name=item["name"], base_url=item.get("url")))
+        elif kind == "simbad":
+            services.append(query_simbad(ra, dec, radius_arcsec, name=item["name"], base_url=item.get("url")))
+        elif kind == "vizier":
+            services.append(
+                query_vizier(
+                    item["name"],
+                    item["table"],
+                    item["column"],
+                    ra,
+                    dec,
+                    radius_arcsec,
+                    type_column=item.get("type_column"),
+                    base_url=item.get("url"),
+                )
+            )
+        else:
+            services.append(service(str(item.get("name") or "service"), "down", 0, [], str(item.get("url") or ""), f"unknown kind {kind}"))
     return {
         "queried_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         "ra_deg": ra,
         "dec_deg": dec,
         "radius_arcsec": radius_arcsec,
-        "services": [
-            query_vsx(ra, dec, radius_arcsec),
-            query_simbad(ra, dec, radius_arcsec),
-            query_vizier("VizieR VSX", "B/vsx/vsx", "Name", ra, dec, radius_arcsec),
-            query_vizier("VizieR GCVS", "B/gcvs/gcvs_cat", "GCVS", ra, dec, radius_arcsec),
-        ],
+        "services": services,
     }
 
 
@@ -192,7 +278,7 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Write a VSX literature file for one position.")
     parser.add_argument("--ra", type=float, required=True, help="J2000 right ascension in degrees")
     parser.add_argument("--dec", type=float, required=True, help="J2000 declination in degrees")
-    parser.add_argument("--radius-arcsec", type=float, default=60)
+    parser.add_argument("--radius-arcsec", type=float, default=default_radius())
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv[1:])
     if not (0 <= args.ra < 360) or not (-90 <= args.dec <= 90) or args.radius_arcsec <= 0:

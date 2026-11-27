@@ -12,11 +12,17 @@ import math
 import re
 import sys
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OBLIGATIONS_PATH = ROOT / "references" / "obligations.json"
 BIBCODE = re.compile(r"^\d{4}[0-9A-Za-z&.]{15}$")
+BIBCODE_TEXT = re.compile(r"(?<![0-9A-Za-z&.])\d{4}[0-9A-Za-z&.]{15}(?![0-9A-Za-z&])")
+URL_IN_REMARK = re.compile(r"https?://|\bwww\.", re.IGNORECASE)
+BREAK_DASH = re.compile(r"\s(?:\u2014|\u2013|--)\s")
+CLEAR_PASSBANDS = {"clear", "unfiltered"}
+GLOBULAR = {"globular", "globular-cluster", "extragalactic"}
 REMARK_PHRASES = (
     "as an ai",
     "as a language model",
@@ -48,6 +54,10 @@ def load_json(path: Path) -> dict:
     if not isinstance(data, dict):
         raise ValueError(f"{path} must be a JSON object")
     return data
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 def is_number(value: object) -> bool:
@@ -105,11 +115,47 @@ def related(base: Path, name: str | None) -> tuple[dict | None, str]:
         return None, "unreadable"
 
 
-def extension_of(plot: dict) -> str:
+def plot_types(plot: dict) -> set[str]:
     filename = str(plot.get("filename") or "")
-    suffix = Path(filename).suffix.lower().lstrip(".")
-    declared = str(plot.get("format") or suffix).lower().lstrip(".")
-    return declared or suffix
+    found = {part.lower().lstrip(".") for part in Path(filename).suffixes}
+    declared = str(plot.get("format") or "").lower().lstrip(".")
+    if declared:
+        found.add(declared)
+    return {item for item in found if item}
+
+
+def parsed_time(value: object) -> datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=timezone.utc)
+    return stamp
+
+
+def separation_deg(ra1: float, dec1: float, ra2: float, dec2: float) -> float:
+    """Sky separation in degrees. RA wraps at 0/360 and is scaled by cos(dec)."""
+    dra = (ra2 - ra1 + 180.0) % 360.0 - 180.0
+    ddec = dec2 - dec1
+    scale = math.cos(math.radians((dec1 + dec2) / 2.0))
+    return math.hypot(dra * scale, ddec)
+
+
+def dash_break(text: str) -> bool:
+    for match in BREAK_DASH.finditer(text):
+        before = text[: match.start()].rstrip()
+        after = text[match.end() :].lstrip()
+        if before and after and before[-1].isdigit() and after[0].isdigit():
+            continue
+        return True
+    return False
+
+
+def service_names(obligations: dict) -> list[str]:
+    return [str(item["name"]) for item in obligations["literature_services"]]
 
 
 def check_literature(
@@ -120,8 +166,8 @@ def check_literature(
     witness: dict | None,
     obligations: dict,
     findings: list[Finding],
+    discovery: bool,
 ) -> None:
-    discovery = bool(star.get("discovery_claim"))
     if literature is None:
         if problem == "unreadable":
             message = f"{label} literature file could not be read."
@@ -140,8 +186,7 @@ def check_literature(
     if is_number(ra) and is_number(dec) and (
         not is_number(lit_ra)
         or not is_number(lit_dec)
-        or abs(float(lit_ra) - float(ra)) > tolerance
-        or abs(float(lit_dec) - float(dec)) > tolerance
+        or separation_deg(float(ra), float(dec), float(lit_ra), float(lit_dec)) > tolerance
     ):
         add(
             findings,
@@ -150,8 +195,29 @@ def check_literature(
             f"{label} literature file is for a different position than this star.",
         )
 
+    minimum = float(obligations["pack"]["min_radius_arcsec"])
+    radius = literature.get("radius_arcsec")
+    if not is_number(radius) or float(radius) < minimum:
+        shown = radius if is_number(radius) else "missing"
+        add(
+            findings,
+            "literature_radius",
+            "pack",
+            f"{label} literature radius is {shown} arcsec. The pack minimum is {minimum:g}. Guidelines III.c asks for an area search.",
+        )
+
+    max_age = float(obligations["pack"]["literature_max_age_days"])
+    stamp = parsed_time(literature.get("queried_at"))
+    if stamp is None or (utcnow() - stamp).total_seconds() > max_age * 86400:
+        add(
+            findings,
+            "literature_age",
+            "pack",
+            f"{label} literature search is older than {max_age:g} days, or queried_at is missing.",
+        )
+
     services = literature.get("services")
-    required = [str(item) for item in obligations["required_services"]]
+    required = service_names(obligations)
     if not isinstance(services, list) or any(not isinstance(item, dict) for item in services):
         add(findings, "literature_incomplete", "aavso", f"{label} literature services must be a list of service objects.")
         return
@@ -202,7 +268,7 @@ def check_literature(
             findings,
             "prior_hits",
             "aavso",
-            f"{label} claims a discovery while the literature file has {hits} hits. The witness has to review them and say why they are not this star.",
+            f"{label} claims a discovery while the literature file has {hits} hits. The witness has to review them and say why no hit is a prior report of this star's variability.",
         )
 
 
@@ -218,8 +284,16 @@ def check_star(
     surveys = survey_table(obligations)
     allowed = {str(item) for item in obligations["plot_formats_allowed"]}
     forbidden = {str(item) for item in obligations["plot_formats_forbidden"]}
-    unfiltered = {str(item).casefold() for item in obligations["unfiltered_passbands"]}
+    unfiltered = {str(item) for item in obligations["unfiltered_passbands"]}
     warn_words = int(obligations["pack"]["remark_warn_words"])
+    gaia_pattern = re.compile(str(obligations["gaia_release_pattern"]))
+
+    claimed = star.get("discovery_claim", None)
+    if not isinstance(claimed, bool):
+        add(findings, "discovery_claim", "aavso", f"{label} discovery_claim must be true or false.")
+        discovery = True
+    else:
+        discovery = claimed
 
     if not str(star.get("name") or "").strip():
         add(findings, "name_required", "aavso", f"{label} needs a catalog name.")
@@ -232,12 +306,12 @@ def check_star(
 
     catalog = str(star.get("position_catalog") or "")
     in_gaia = star.get("in_gaia", True)
-    if in_gaia is not False and "gaia" not in catalog.casefold():
+    if in_gaia is not False and gaia_pattern.search(catalog) is None:
         add(
             findings,
             "position_catalog",
             "aavso",
-            f"{label} position_catalog must name the Gaia release used, or set in_gaia false and name the other catalog.",
+            f"{label} position_catalog must match gaia_release_pattern, or set in_gaia false and name the other catalog.",
         )
     elif in_gaia is False and not catalog.strip():
         add(findings, "position_catalog", "aavso", f"{label} needs the catalog that supplied the position.")
@@ -262,50 +336,87 @@ def check_star(
     passband = str(star.get("passband") or "").strip()
     if not passband:
         add(findings, "passband_required", "aavso", f"{label} needs a passband.")
-    elif passband.casefold() in unfiltered and star.get("airmass_checked") is not True:
+    elif passband in CLEAR_PASSBANDS:
+        add(
+            findings,
+            "passband_clear",
+            "aavso",
+            f"{label} passband {passband!r} is not a passband for the maximum magnitude. Put an unfiltered amplitude in amplitude_passband.",
+        )
+    elif not amplitude and passband in unfiltered and star.get("airmass_checked") is not True:
         add(
             findings,
             "unfiltered_airmass",
             "aavso",
             f"{label} uses an unfiltered passband and needs airmass_checked true only after an airmass plot was inspected.",
         )
+    if amplitude:
+        amp_band = str(star.get("amplitude_passband") or "").strip()
+        if not amp_band:
+            add(
+                findings,
+                "amplitude_passband",
+                "aavso",
+                f"{label} min_is_amplitude is true and needs amplitude_passband for that amplitude.",
+            )
+        elif amp_band in unfiltered and star.get("airmass_checked") is not True:
+            add(
+                findings,
+                "unfiltered_airmass",
+                "aavso",
+                f"{label} amplitude_passband {amp_band} is unfiltered and needs airmass_checked true only after an airmass plot was inspected.",
+            )
 
-    object_class = str(star.get("object_class") or "").casefold()
-    if object_class != "galactic" and star.get("campaign_exception") is not True:
+    kind = str(star.get("object_class") or "").strip().casefold()
+    exception = star.get("campaign_exception") is True or star.get("historical_exception") is True
+    if not (kind == "galactic" or (kind in GLOBULAR and exception)):
         add(
             findings,
             "object_class",
             "aavso",
-            f"{label} object_class must be galactic. Cluster and extragalactic stars are out of scope unless a campaign exception is set.",
+            f"{label} object_class must be galactic. A globular-cluster or extragalactic star is normally out of scope unless campaign_exception or historical_exception is true. Open-cluster members are galactic.",
         )
 
-    used = star.get("surveys_used") or []
-    if not isinstance(used, list):
-        used = []
-    references = star.get("references") or []
-    bibcodes = {str(ref.get("bibcode") or "") for ref in references if isinstance(ref, dict)}
+    if "surveys_used" not in star or not isinstance(star.get("surveys_used"), list):
+        add(findings, "surveys_used", "aavso", f"{label} surveys_used must be a list. Use an empty list when no survey was used.")
+        used: list = []
+    else:
+        used = star["surveys_used"]
+
+    raw_refs = star.get("references", [])
+    if raw_refs is None:
+        raw_refs = []
+    if not isinstance(raw_refs, list):
+        add(findings, "references", "aavso", f"{label} references must be a list of objects with a bibcode.")
+        raw_refs = []
+    bibcodes = [str(ref.get("bibcode") or "") for ref in raw_refs if isinstance(ref, dict)]
     survey_ids = star.get("survey_ids") if isinstance(star.get("survey_ids"), dict) else {}
-    known_used = {surveys[str(raw).casefold()]["bibcode"] for raw in used if str(raw).casefold() in surveys}
+    known_bibcodes = {row["bibcode"] for row in obligations["surveys"]}
+    no_alias = {str(item).casefold() for item in obligations.get("do_not_alias") or []}
+    spare = [code for code in bibcodes if BIBCODE.fullmatch(code) and code not in known_bibcodes]
     for raw_key in used:
         key = str(raw_key)
         row = surveys.get(key.casefold())
         ident = str(survey_ids.get(key) or (survey_ids.get(row["key"]) if row else "") or "").strip()
         if row is None:
-            own = [code for code in bibcodes if BIBCODE.match(code) and code not in known_used]
-            if not own:
+            alias_note = ""
+            if key.casefold() in no_alias:
+                alias_note = " CSS, MLS, and SSS are not aliased to CRTS."
+            if spare:
+                spare.pop(0)
                 add(
                     findings,
                     "survey_unknown",
                     "aavso",
-                    f"{label} survey {key} is not in the FAQ table. Add that survey paper's real bibcode. Do not invent one.",
+                    f"{label} survey {key} is not in the FAQ table. The extra bibcode is present and still needs a human check.{alias_note}",
+                    severity="warn",
                 )
             else:
                 add(
                     findings,
                     "survey_unknown",
                     "aavso",
-                    f"{label} survey {key} is not in the FAQ table. The bibcode is present and still needs a human check.",
-                    severity="warn",
+                    f"{label} survey {key} is not in the FAQ table. Add that survey paper's own bibcode. Do not reuse a bibcode from the FAQ table.{alias_note}",
                 )
             if not ident:
                 add(findings, "survey_id", "aavso", f"{label} needs survey_ids[{key}] set to that survey's identifier.")
@@ -325,13 +436,23 @@ def check_star(
                 f"{label} needs survey_ids[{row['key']}] set to that survey's identifier.",
             )
 
-    period = star.get("period_days")
+    period = star.get("period_days", None)
     plots = star.get("plots") if isinstance(star.get("plots"), list) else []
     roles = {str(plot.get("role") or "") for plot in plots if isinstance(plot, dict)}
-    if "period_days" in star and not is_number(period):
-        add(findings, "period_epoch", "aavso", f"{label} period_days must be a number.")
+    if period is not None and not is_number(period):
+        add(findings, "period_epoch", "aavso", f"{label} period_days must be a number or null.")
     elif is_number(period) and (float(period) <= 0 or not is_number(star.get("epoch_jd"))):
         add(findings, "period_epoch", "aavso", f"{label} has a period and needs a positive period_days and an epoch_jd.")
+    epoch = star.get("epoch_jd")
+    epoch_floor = float(obligations["pack"]["epoch_jd_warn_below"])
+    if is_number(epoch) and float(epoch) < epoch_floor:
+        add(
+            findings,
+            "epoch_jd",
+            "aavso",
+            f"{label} epoch_jd {epoch} is below {epoch_floor:g}. Guidelines V.d expects an HJD, and an MJD-style survey date is too small.",
+            severity="warn",
+        )
     has_period = is_number(period) and float(period) > 0
     if has_period and "phase" not in roles:
         add(findings, "period_phase", "aavso", f"{label} has a period and needs a phase plot.")
@@ -356,17 +477,17 @@ def check_star(
         if not filename:
             add(findings, "plot_filename", "pack", f"{label} every plot needs a non-empty filename.")
             continue
-        ext = extension_of(plot)
-        filename_ext = Path(filename).suffix.lower().lstrip(".")
-        exts = {item for item in (ext, filename_ext) if item}
-        if exts & forbidden:
+        exts = plot_types(plot)
+        if not exts:
+            add(findings, "plot_format", "aavso", f"{label} plot {filename} needs a filename extension or a format.")
+        elif exts & forbidden:
             add(
                 findings,
                 "plot_forbidden",
                 "aavso",
                 f"{label} plot {filename} uses a forbidden type ({', '.join(sorted(exts & forbidden))}).",
             )
-        elif exts and not exts <= allowed:
+        elif not exts <= allowed:
             add(
                 findings,
                 "plot_unusual",
@@ -379,9 +500,27 @@ def check_star(
     folded = remarks.casefold()
     for phrase in REMARK_PHRASES:
         if phrase in folded:
-            add(findings, "remark_phrase", "pack", f"{label} remarks contain {phrase!r}. A remark is a leftover fact, not an essay.")
-    if "\u2014" in remarks or "\u2013" in remarks or " -- " in remarks:
-        add(findings, "remark_dash", "pack", f"{label} remarks use a dash as a break. Use a comma, period, or colon.")
+            add(
+                findings,
+                "remark_phrase",
+                "pack",
+                f"{label} remarks contain {phrase!r}. Write only information about the star or the photometry that the form fields cannot hold.",
+            )
+    if URL_IN_REMARK.search(remarks) or BIBCODE_TEXT.search(remarks):
+        add(
+            findings,
+            "remark_reference",
+            "aavso",
+            f"{label} remarks include a URL or a bibcode. The FAQ says those belong in the reference fields.",
+        )
+    if dash_break(remarks):
+        add(
+            findings,
+            "remark_dash",
+            "pack",
+            f"{label} remarks use a dash as a break. Use a comma, period, or colon. A dash between two numbers is a range.",
+            severity="warn",
+        )
     words = remarks.split()
     if len(words) > warn_words:
         add(
@@ -396,7 +535,7 @@ def check_star(
     wit_name = file_name(star, packet, "witness_file")
     literature, lit_problem = related(base, lit_name)
     witness, wit_problem = related(base, wit_name)
-    check_literature(star, label, literature, lit_problem, witness, obligations, findings)
+    check_literature(star, label, literature, lit_problem, witness, obligations, findings, discovery)
 
     if witness is None:
         if wit_problem == "unreadable":
@@ -432,6 +571,25 @@ def check_star(
             add(findings, "witness_bibcode", "pack", f"{label} witness did not check bibcode {row['bibcode']}.")
 
 
+def same_star(left: dict, right: dict, tolerance: float) -> bool:
+    left_name = str(left.get("name") or "").strip().casefold()
+    right_name = str(right.get("name") or "").strip().casefold()
+    if left_name and left_name == right_name:
+        return True
+    keys = ("ra_deg", "dec_deg")
+    if all(is_number(left.get(key)) and is_number(right.get(key)) for key in keys):
+        return (
+            separation_deg(
+                float(left["ra_deg"]),
+                float(left["dec_deg"]),
+                float(right["ra_deg"]),
+                float(right["dec_deg"]),
+            )
+            <= tolerance
+        )
+    return False
+
+
 def check_packet(packet: dict, base: Path) -> list[Finding]:
     obligations = load_obligations()
     findings: list[Finding] = []
@@ -449,41 +607,64 @@ def check_packet(packet: dict, base: Path) -> list[Finding]:
         week_n = week
     if status == "new":
         limit = int(limits["new_user_stars"])
-        if week_n is None or len(stars) != limit or week_n != 0:
+        unapproved = packet.get("unapproved_submissions")
+        if not is_int(unapproved) or unapproved < 0 or len(stars) != limit or unapproved != 0:
             add(
                 findings,
                 "one_star_until_approved",
                 "aavso",
-                f"A new submitter prepares {limit} star and submitted_this_week stays 0 until that star is approved.",
+                f"A new submitter prepares {limit} star. unapproved_submissions must be 0 until that star is approved.",
             )
     elif status == "returning":
-        cap = int(limits["weekly_cap"])
-        if week_n is not None and week_n + len(stars) > cap:
-            add(findings, "weekly_cap", "aavso", f"This week already has {week_n} submissions. The cap is {cap}, including this packet.")
+        pass
     else:
         add(findings, "one_star_until_approved", "aavso", "submitter_status must be new or returning.")
+    if status in {"new", "returning"} and week_n is not None:
+        cap = int(limits["weekly_cap"])
+        if week_n + len(stars) > cap:
+            add(findings, "weekly_cap", "aavso", f"This week already has {week_n} submissions. The cap is {cap}, including this packet.")
 
     drafts = packet.get("open_drafts")
     draft_cap = int(limits["max_open_drafts"])
     if not is_int(drafts) or drafts < 0 or drafts >= draft_cap:
-        add(findings, "draft_cap", "aavso", f"open_drafts must be an integer under {draft_cap}.")
-    age = packet.get("oldest_open_draft_days")
+        add(findings, "draft_cap", "aavso", f"open_drafts must be an integer under {draft_cap}. It counts drafts already saved at VSX and does not include this packet.")
+    age = packet.get("oldest_open_draft_days", None)
     draft_days = int(limits["draft_days"])
-    if is_int(age) and age >= draft_days - 7:
+    if age is not None:
+        if not is_int(age) or age < 0:
+            add(findings, "draft_age", "aavso", "oldest_open_draft_days must be an integer of 0 or more, or be omitted.")
+        elif age >= draft_days - 7:
+            add(
+                findings,
+                "draft_age",
+                "aavso",
+                f"An open draft is {age} days old. VSX deletes stalled drafts at {draft_days} days.",
+                severity="warn",
+            )
+    if packet.get("agent_sent_mail", False) is not False:
         add(
             findings,
-            "draft_age",
-            "aavso",
-            f"An open draft is {age} days old. VSX deletes stalled drafts at {draft_days} days.",
-            severity="warn",
+            "staff_mail",
+            "pack",
+            "agent_sent_mail must be false. This pack does not send queue or status mail. The VSX forum and the VSX mailbox are the person's.",
         )
-    if packet.get("contacted_staff"):
-        add(findings, "staff_mail", "pack", "Do not email AAVSO staff or post a queue-status note from this pack.")
 
+    tolerance = float(obligations["pack"]["coordinate_match_deg"])
+    seen: list[tuple[int, dict]] = []
     for index, star in enumerate(stars):
         if not isinstance(star, dict):
             add(findings, "name_required", "aavso", f"stars[{index}] must be an object.")
             continue
+        for previous_index, previous in seen:
+            if same_star(previous, star, tolerance):
+                add(
+                    findings,
+                    "duplicate_star",
+                    "pack",
+                    f"stars[{index}] repeats stars[{previous_index}]. One packet does not file the same star twice.",
+                )
+                break
+        seen.append((index, star))
         check_star(star, index, packet, obligations, findings, base)
     return findings
 
